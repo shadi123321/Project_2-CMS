@@ -3,6 +3,8 @@
 
          use App\Http\Controllers\AuthController;
          use App\Http\Controllers\UserController;
+                  use App\Http\Controllers\StudentController;
+
      use App\Http\Controllers\AdminController;
    use Illuminate\Support\Facades\Route;
   use App\Http\Middleware\JwtMiddleware;
@@ -34,23 +36,28 @@ Route::middleware('jwt2')->group(function () {
 
 Route::middleware(['jwt2', 'verified', 'role:student'])->group(function () {
 
-        Route::get('/complaintsStatusCount', [UserController::class, 'complaintsStatusCount']);//done
-        Route::post('/store', [UserController::class, 'store']);//done
-        Route::get('/myComplaintAtt', [UserController::class, 'myComplaintAtt']);//done
-        Route::get('/myComplaints', [UserController::class, 'myComplaints']);//done
-        Route::post('/addAttachment', [UserController::class, 'addAttachment']); //done
-        Route::get('profile', [UserController::class, 'profile']);//done
-        Route::get('showComplaint', [UserController::class, 'showComplaint']);
-        Route::get('/show/{id}', [UserController::class, 'show']);
+        Route::get('/complaintsStatusCount', [StudentController::class, 'complaintsStatusCount']);//done
+        Route::post('/store', [StudentController::class, 'store']);//done
+        Route::get('/myComplaintAtt', [StudentController::class, 'myComplaintAtt']);//done
+        Route::get('/myComplaints', [StudentController::class, 'myComplaints']);//done
+        Route::post('/addAttachment', [StudentController::class, 'addAttachment']); //done
+        Route::get('profile', [StudentController::class, 'profile']);//done
+        Route::get('showComplaint', [StudentController::class, 'showComplaint']);
+        Route::get('/show/{id}', [StudentController::class, 'show']);
 
 });
+
+
+////////
 Route::middleware(['jwt2', 'verified', 'role:admin'])->group(function () {
+
    Route::post('/storeStudent', [AdminController::class, 'storeStudent']);//done
    Route::post('/storeEmployee', [AdminController::class, 'storeEmployee']);//done
    Route::get('/showEmployee/{id}', [AdminController::class, 'showEmployee']);
    Route::get('/indexEmployees', [AdminController::class, 'indexEmployees']);
    Route::put('/updateEmployee/{id}', [AdminController::class, 'updateEmployee']);
    Route::delete('/deleteEmployee/{id}', [AdminController::class, 'deleteEmployee']);
+   ////////
    Route::get('/governments', [AdminController::class, 'indexGovernment']);
    Route::get('/complaints', [UserController::class, 'complaints']);
    Route::put('/changeStatus', [UserController::class, 'changeStatus']);
@@ -63,3 +70,5 @@ Route::middleware(['jwt2', 'verified', 'role:admin'])->group(function () {
    Route::get('/reports/complaints/daily/pdf', [AdminController::class, 'MonitoringComplainsDailyPDF']);
 
   });
+
+  ///asdfasdf
