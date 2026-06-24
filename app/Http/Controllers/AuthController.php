@@ -1,0 +1,215 @@
+<?php
+namespace App\Http\Controllers;
+use Illuminate\Support\Facades\Log;
+  use Illuminate\Http\Request;
+  use App\Models\User;
+  use Illuminate\Support\Facades\Auth;
+  use Tymon\JWTAuth\Facades\JWTAuth;
+  use Tymon\JWTAuth\Exceptions\JWTException;
+  use Illuminate\Support\Facades\Mail;
+  use App\Services\EmailVerificationService;
+  use App\Services\AuthService;
+  use App\Http\Requests\RegisterRequest;
+  use App\Http\Requests\LoginRequest;
+class AuthController extends Controller
+{
+    protected $verification;
+    protected $auth;
+     public function __construct(EmailVerificationService $verification,AuthService $auth)
+    {
+        $this->verification = $verification;
+        $this->auth=$auth;
+    }
+    /**
+     * User Registration + Send Verification Code
+     */
+public function register(RegisterRequest $request)
+{
+    $result = $this->auth->registerUser($request->validated());
+
+    return response()->json([
+        'status' => 1,
+        'message' => 'User registered successfully. Verification code sent to email.',
+        'token' => $result['token'],
+        'user_id' => $result['user']->id
+    ], 201);
+}
+public function login(LoginRequest $request)
+{
+    $result = $this->auth->loginUser($request->validated());
+
+    switch ($result['status']) {
+
+        case 'rate_limited':
+            $user = $result['user'];
+            
+            // نتحقق أولاً أن المستخدم موجود في قاعدة البيانات قبل إرسال الإيميل
+            if ($user) {
+                try {
+                    $emailBody = "Dear {$user->name},\n\n"
+                               . "You have exceeded the maximum number of login attempts. "
+                               . "Please wait {$result['seconds']} seconds before trying again.";
+
+                    Mail::raw($emailBody, function ($message) use ($user) {
+                        $message->to($user->email)
+                                ->subject('Login Attempt Limit Reached');
+                    });
+                } catch (\Exception $e) {
+                    Log::error("Failed to send rate limit email to {$user->email}: " . $e->getMessage());
+                }
+            }
+            return response()->json([
+                'status' => 0,
+                'message' => 'Too many login attempts. Try again in ' . $result['seconds'] . ' seconds.',
+                'retry_after' => $result['seconds']
+            ], 429);
+
+
+        case 'invalid_credentials':
+            return response()->json([
+                'status' => 0,
+                'message' => 'Invalid credentials.',
+                'attempts_left' => $result['attempts_left'],
+            ], 401);
+
+
+        case 'email_not_verified':
+            return response()->json([
+                'status' => 2, // استخدام كود حالة مخصص يعبر عن الحاجة للتوثيق
+                'message' => 'Email is not verified. A verification code has been sent.',
+                'user_id' => $result['user']->id,
+                'government_entity' => $result['user']->governmentEntity,
+                'token' => $result['token'],
+                'expires_in' => $result['expires_in'],
+            ], 200);
+
+
+        case 'success':
+            return response()->json([
+                'status' => 1,
+                'message' => 'Login successful.',
+                'token' => $result['token'],
+                'expires_in' => $result['expires_in'],
+                'user_id' => $result['user']->id,
+                'government_entity' => $result['user']->governmentEntity,
+                'role' => $result['user']->getRoleNames()->first()
+            ], 200);
+
+
+        default:
+            return response()->json([
+                'status' => 0,
+                'message' => 'Unknown error occurred.',
+            ], 500);
+    }
+}
+   public function verifyEmail(Request $request,  )
+{
+        $user =auth('api')->user();  // المستخدم الحالي عبر JWT
+
+    $request->validate([
+        'code' => 'required|integer',
+    ]);
+
+    // استخدم $id من الـ URL بدل $request->user_id
+    $success = $this->verification->verifyCode( $request->code);
+
+    if (!$success) {
+        return response()->json([
+            'status' => 0,
+            'message' => 'Invalid or expired verification code.'
+        ], 400);
+    }
+
+    return response()->json([
+        'status' => 1,
+        'message' => 'Email verified successfully.',
+        'Role'=> $user->getRoleNames()->first()
+    ]);
+}
+    public function resendCode( )
+{
+        $user =auth('api')->user();  // المستخدم الحالي عبر JWT
+      if ($user->email_verified_at !== null) {
+         return response()->json(['message' => 'Email already verified.'], 400);
+    }
+
+        $this->verification->sendCode($user);
+        return response()->json([
+            'message' => 'Verification code resent.',
+            'Role'=> $user->getRoleNames()->first()
+
+            ]);
+    }
+    /**
+     * Logout user
+     */
+   public function logout()
+ {
+    try {
+        $user = Auth::user();
+        JWTAuth::invalidate(JWTAuth::getToken());
+
+        if ($user) {
+            $user->email_verified_at = null;
+            $user->save();
+        }
+    } catch (JWTException $e) {
+        return response()->json(['error' => 'Failed to logout, please try again'], 500);
+    }
+
+    return response()->json(['message' => 'Successfully logged out',
+    'role'=>$user->getRoleNames()->first()
+
+
+]);
+}
+
+
+    /**
+     * Refresh token
+     */
+    /*
+    public function refresh()
+    {
+        try {
+            $token = JWTAuth::parseToken()->refresh();
+
+            return response()->json([
+                'token' => $token,
+                'expires_in' => auth('api')->factory()->getTTL() * 60
+            ]);
+        } catch (TokenExpiredException $e) {
+            return response()->json(['error' => 'Token expired, please login again'], 401);
+        } catch (JWTException $e) {
+            return response()->json(['error' => 'Could not refresh token'], 500);
+        }
+    }
+
+
+    public function getUser()
+    {
+        try {
+            $user = Auth::user();
+            if (!$user) {
+                return response()->json(['error' => 'User not found'], 404);
+            }
+            return response()->json($user);
+        } catch (JWTException $e) {
+            return response()->json(['error' => 'Failed to fetch user profile'], 500);
+        }
+    }
+
+
+    public function updateUser(Request $request)
+    {
+        try {
+            $user = Auth::user();
+            $user->update($request->only(['name', 'email']));
+            return response()->json($user);
+        } catch (JWTException $e) {
+            return response()->json(['error' => 'Failed to update user'], 500);
+        }
+    }
+     */
+}

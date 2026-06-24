@@ -1,0 +1,65 @@
+
+  <?php
+
+         use App\Http\Controllers\AuthController;
+         use App\Http\Controllers\UserController;
+     use App\Http\Controllers\AdminController;
+   use Illuminate\Support\Facades\Route;
+  use App\Http\Middleware\JwtMiddleware;
+
+    Route::get('/', function () {
+    return response()->json(['message' => 'Hello world!']);
+    });
+
+  Route::post('/register', [AuthController::class, 'register']);
+  Route::post('/login', [AuthController::class, 'login']);
+
+Route::middleware('jwt2')->group(function () {
+    Route::post('/verifyEmail', [AuthController::class, 'verifyEmail']);
+    Route::get('/resendCode', [AuthController::class, 'resendCode']);
+    Route::post('/logout', [AuthController::class, 'logout']);
+  });
+
+   Route::middleware(['jwt2', 'verified', 'role:employee'])->group(function () {
+
+        //Route::middleware([JwtMiddleware::class,'role:employee'/*, 'throttle:60,1' */])->group(function () {
+        Route::get('/indexByEntity', [UserController::class, 'indexByEntity']);
+         Route::post('/EmployeeAddNote', [UserController::class, 'EmployeeAddNote']);
+
+        Route::put('/changeStatus', [UserController::class, 'changeStatus']);
+        Route::get('/showComplaint/{reference_number}', [UserController::class, 'showComplaint']);
+
+          });
+
+
+Route::middleware(['jwt2', 'verified', 'role:student'])->group(function () {
+
+        Route::get('/complaintsStatusCount', [UserController::class, 'complaintsStatusCount']);//done
+        Route::post('/store', [UserController::class, 'store']);//done
+        Route::get('/myComplaintAtt', [UserController::class, 'myComplaintAtt']);//done
+        Route::get('/myComplaints', [UserController::class, 'myComplaints']);//done
+        Route::post('/addAttachment', [UserController::class, 'addAttachment']); //done
+        Route::get('profile', [UserController::class, 'profile']);//done
+        Route::get('showComplaint', [UserController::class, 'showComplaint']);
+        Route::get('/show/{id}', [UserController::class, 'show']);
+
+});
+Route::middleware(['jwt2', 'verified', 'role:admin'])->group(function () {
+   Route::post('/storeStudent', [AdminController::class, 'storeStudent']);//done
+   Route::post('/storeEmployee', [AdminController::class, 'storeEmployee']);//done
+   Route::get('/showEmployee/{id}', [AdminController::class, 'showEmployee']);
+   Route::get('/indexEmployees', [AdminController::class, 'indexEmployees']);
+   Route::put('/updateEmployee/{id}', [AdminController::class, 'updateEmployee']);
+   Route::delete('/deleteEmployee/{id}', [AdminController::class, 'deleteEmployee']);
+   Route::get('/governments', [AdminController::class, 'indexGovernment']);
+   Route::get('/complaints', [UserController::class, 'complaints']);
+   Route::put('/changeStatus', [UserController::class, 'changeStatus']);
+   Route::get('/showComplaint/{reference_number}', [UserController::class, 'showComplaint']);
+   Route::get('MonitoringComplains', [AdminController::class, 'MonitoringComplains']);
+   Route::get('/statistics', [AdminController::class, 'statistics']);
+   Route::post('/search', [AdminController::class, 'search']);
+   Route::delete('/deleteGovernmentEntity/{id}', [AdminController::class, 'deleteGovernmentEntity']);
+   Route::post('/addGovernmentEntity', [AdminController::class, 'addGovernmentEntity']);
+   Route::get('/reports/complaints/daily/pdf', [AdminController::class, 'MonitoringComplainsDailyPDF']);
+
+  });
