@@ -2,29 +2,25 @@
 
 namespace App\Http\Controllers;
 
- use Carbon\Carbon;
- use App\Http\Requests\StoreComplaintNoteRequest;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Http\Request;
-use App\Models\Complaint;
-use App\Models\Sector;
-use App\Models\ComplaintType;
-use Illuminate\Support\Str; 
-
-
-use App\Notifications\ComplaintStatusUpdated;
-use App\Models\ComplaintAttachment;
-use App\Models\ComplaintStatusHistory;
-use App\Models\User;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use GuzzleHttp\Promise\Create;
-use App\Services\ComplaintService;
-
-use App\Http\Requests\ChangeComplaintStatusRequest;
-
+   use Illuminate\Http\Request;
+   use App\Models\Complaint;
+   use App\Models\Sector;
+   use App\Models\ComplaintType;
+   use App\Http\Requests\AddAttachmentRequest;
+   use App\Http\Requests\StoreRequest;
+   use App\Services\AddAttachmentService;
+   use App\Models\ComplaintAttachment;
+   use Illuminate\Support\Facades\DB;
+ 
 class StudentController extends Controller
 {
+    protected $attachmentService;
+    protected $storeRepository;
+
+    public function __construct(AddAttachmentService $attachmentService)
+    {
+        $this->attachmentService = $attachmentService;
+    }
   //  show
   //  showComplaint 
    // profile
@@ -33,9 +29,10 @@ class StudentController extends Controller
    // myComplaintAtt
    // store
    // complaintsStatusCount
+   //untodate 5 complaints
      public function complaintsStatusCount()//done
  {
-            $user =auth('api')->user();  // المستخدم الحالي عبر JWT
+            $user =auth('api')->user();  //current user jwt
 
     $data = Complaint::selectRaw('status, COUNT(*) as total')
         ->where('user_id', $user->id)
@@ -47,92 +44,81 @@ class StudentController extends Controller
         'data' => $data
     ]);
 }
-public function store(Request $request)//done
+
+public function store(StoreRequest $request)
 {
-    // 1. التثبت من البيانات القادمة من الواجهة فقط
-    $validated = $request->validate([
-        'title'             => 'required|string|max:255',
-        'complaint_type_id' => 'required|exists:complaint_types,id',
-        'description'       => 'required|string',
-        'attachments'       => 'nullable|array|max:5',
-        'attachments.*'     => 'file|mimes:png,jpg,jpeg,pdf,docx|max:5120', 
-    ]);
-
-    // 2. منطق ربط القطاع تلقائياً (Mapping)
-    $complaintType = ComplaintType::find($request->complaint_type_id);
-    
-    $typeToSectorMap = [
-        'Logistics'      => 'Logistics Department',
-        'Educational'    => 'Educational Department',
-        'Administrative' => 'Administration Department',
-    ];
-
-    $sectorId = null;
-
-    if ($complaintType && isset($typeToSectorMap[$complaintType->name])) {
-        $sector = Sector::where('name', $typeToSectorMap[$complaintType->name])->first();
-        if ($sector) {
-            $sectorId = $sector->sector_id; // تأكد إذا كانت الحقل اسمه id أو sector_id في جدول القطاعات
-        }
-    }
-
-    if (!$sectorId) {
-        return response()->json([
-            'status'  => false,
-            'message' => 'Sorry, the selected complaint type is currently not linked to any sector.',
-        ], 422);
-    }
-
+    //validated by Form Request
+     $validated = $request->validated();
     try {
-        DB::beginTransaction();
+         // Map Complaint Type → Sector
+         $complaintType = ComplaintType::find($validated['complaint_type_id']);
 
-        // 3. إنشاء الشكوى وحفظ الـ sector_id المستنتج تلقائياً
-        $complaint = Complaint::create([
-            'user_id'           => auth('api')->user()->id,
-            'reference_number'  => 'CMP-' . date('Ymd') . '-' . strtoupper(Str::random(4)),
-            'title'             => $validated['title'],
-            'complaint_type_id' => $validated['complaint_type_id'],
-            'sector_id'         => $sectorId, // هنا يتم الحفظ الآلي
-            'description'       => $validated['description'],
-            'location'          => $request->input('location'), // اختياري في حال وجوده خفية
-            'status'            => 'new',
-        ]);
+        $typeToSectorMap = [
+            'Logistics'      => 'Logistics Department',
+            'Educational'    => 'Educational Department',
+            'Administrative' => 'Administration Department',
+        ];
 
-        // 4. رفع ومعالجة المرفقات
-        if ($request->hasFile('attachments')) {
-            foreach ($request->file('attachments') as $file) {
-                $fileName = time() . '_' . Str::random(6) . '_' . $file->getClientOriginalName();
-                $filePath = $file->storeAs('complaints/attachments', $fileName, 'public');
-                $mime = $file->getClientMimeType();
+        $sectorId = null;
 
-                $attachmentType = str_contains($mime, 'image') ? 'image' : (str_contains($mime, 'video') ? 'video' : 'document');
-
-                ComplaintAttachment::create([
-                    'complaint_id' => $complaint->id,
-                    'file_path'    => $filePath,
-                    'file_name'    => $file->getClientOriginalName(),
-                    'file_type'    => $attachmentType,
-                ]);
+        if ($complaintType && isset($typeToSectorMap[$complaintType->name])) {
+            $sector = Sector::where('name', $typeToSectorMap[$complaintType->name])->first();
+            if ($sector) {
+                $sectorId = $sector->sector_id;
             }
         }
 
-        DB::commit();
+        if (!$sectorId) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'No sector linked to this complaint type.',
+            ], 422);
+        }
+        DB::beginTransaction();
+         // Create Complaint
+         $complaint = Complaint::create([
+            'user_id'          => auth('api')->id(),
+            'is_anonymous'     => $request->boolean('is_anonymous'),
+            'reference_number' => 'CMP-' . fake()->unique()->numerify('#####'),
+            'title'            => $validated['title'],
+            'complaint_type_id'=> $validated['complaint_type_id'],
+            'sector_id'        => $sectorId,
+            'description'      => $validated['description'],
+            'location'         => $request->input('location'),
+            'status'           => 'new',
+        ]);
 
-        return response()->json([
+         // Attachments by attachmentService.upload()
+         if ($request->hasFile('attachments')) {
+            $this->attachmentService->upload($complaint, $request->file('attachments'));
+        }
+
+        DB::commit();
+         // Response
+         return response()->json([
             'status'  => true,
-            'message' => '"The complaint has been successfully submitted."',
-            'data'    => $complaint->load('attachments')
+            'message' => 'Complaint submitted successfully',
+            'data'    => [
+                'id'               => $complaint->id,
+                'reference_number' => $complaint->reference_number,
+                'title'            => $complaint->title,
+                'status'           => $complaint->status,
+                'is_anonymous'     => $complaint->is_anonymous,
+                'attachments'      => $complaint->fresh()->attachments,
+            ]
         ], 201);
 
     } catch (\Exception $e) {
         DB::rollBack();
+
         return response()->json([
             'status'  => false,
-            'message' => 'Failed to submit the complaint, please try again.',
+            'message' => 'Failed to submit complaint',
             'error'   => $e->getMessage()
         ], 500);
     }
 }
+
 public function myComplaintAtt(Request $request)//done
 {
     // 1. التحقق من إرسال معرف الشكوى وصحته في قاعدة البيانات
@@ -195,8 +181,11 @@ public function myComplaints()//done
                 return [
                     'id'               => $complaint->id,
                     'reference_number' => $complaint->reference_number,
+                    'title'=>$complaint->title,
+
                     'status'           => $complaint->status,
                      'complaint_type'   => $complaint->complaintType->name ?? null,
+                     'created_at'=>$complaint->created_at
                 ];
             });
 
@@ -230,69 +219,36 @@ public function show($id) //done (add title )
     'data' => [
         'reference_number' => $complaint->reference_number,
                 'title' => $complaint->title,
-        'user_name' => $complaint->user->name,//without
-        'complaint_type' => $complaint->complaintType->name,
+         'complaint_type' => $complaint->complaintType->name,
         'description' => $complaint->description,
         'status' => $complaint->status,
         'histories' => $complaint->histories,
     ]
 ]);
 }
-public function addAttachment(Request $request)//done
-{
-    $validated = $request->validate([
-        'complaint_id' => 'required|exists:complaints,id',
-        'attachments' => 'required|array|min:1|max:5',
-        'attachments.*' => 'file|mimes:png,jpg,jpeg,pdf,docx|max:5120',
-    ]);
+public function addAttachment(AddAttachmentRequest $request)
+    {
+        try {
+            //retrieve complain and verify by AddAttachmentRequest.validated()
+            $complaint = Complaint::findOrFail($request->validated('complaint_id'));
 
-    try {
+             //use attachmentService.upload()to send the attachment
+            $updatedComplaint = $this->attachmentService->upload($complaint, $request->file('attachments'));
 
-        $complaint = Complaint::findOrFail($validated['complaint_id']);
+            return response()->json([
+                'status'  => true,
+                'message' => 'Attachments added successfully.',
+                'data'    => $updatedComplaint
+            ]);
 
-        foreach ($request->file('attachments') as $file) {
-
-            $fileName = time() . '_' . Str::random(6) . '_' . $file->getClientOriginalName();
-
-            $filePath = $file->storeAs(
-                'complaints/attachments',
-                $fileName,
-                'public'
-            );
-
-            $mime = $file->getClientMimeType();
-
-            $attachmentType = str_contains($mime, 'image')
-                ? 'image'
-                : (str_contains($mime, 'video')
-                    ? 'video'
-                    : 'document');
-
-         $attachment = new ComplaintAttachment();
-
-  $attachment->complaint_id = $complaint->id;
-  $attachment->file_path    = $filePath;
-  $attachment->file_name    = $file->getClientOriginalName();
-  $attachment->file_type    = $attachmentType;
-
-  $attachment->save();
+        } catch (\Exception $e) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Failed to upload attachments.',
+                'error'   => $e->getMessage()
+            ], 500);
         }
-
-        return response()->json([
-            'status' => true,
-            'message' => 'Attachments added successfully.',
-            'data' => $complaint->load('attachments')
-        ]);
-
-    } catch (\Exception $e) {
-
-        return response()->json([
-            'status' => false,
-            'message' => 'Failed to upload attachments.',
-            'error' => $e->getMessage()
-        ], 500);
     }
-}
 public function profile()
 {
     try {
@@ -314,8 +270,8 @@ public function profile()
             'data'    => [
                 'name'              => $user->name,
                 'email'             => $user->email,
-                'role'              => $user->getRoleNames()->first(),  // إرجاع أسماء الأدوار
-                'created_at'        => $user->created_at ? $user->created_at->toDateTimeString() : null,
+                'university_id' => $user->university_id,
+                 'created_at'        => $user->created_at ? $user->created_at->toDateTimeString() : null,
              ]
         ], 200);
 
@@ -323,6 +279,47 @@ public function profile()
         return response()->json([
             'status'  => false,
             'message' => 'An unexpected error occurred while retrieving profile data.',
+            'error'   => $e->getMessage()
+        ], 500);
+    }
+}
+public function Latest5Complains()
+{
+    try {
+        $user = auth('api')->user();
+
+        if (!$user) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Sorry, the user is not authorized to access.',
+            ], 401);
+        }
+
+        $complaints = Complaint::with('complaintType')
+            ->where('user_id', $user->id)
+            ->latest()               // ORDER BY created_at DESC
+            ->take(5)                // إرجاع آخر 5 فقط
+            ->get()
+            ->map(function ($complaint) {
+                return [
+                    'id'               => $complaint->id,
+                    'reference_number' => $complaint->reference_number,
+                    'status'           => $complaint->status,
+                    'complaint_type'   => $complaint->complaintType->name ?? null,
+                    'created_at'       => $complaint->created_at,
+                ];
+            });
+
+        return response()->json([
+            'status'  => true,
+            'message' => 'Your latest complaints have been successfully retrieved.',
+            'data'    => $complaints
+        ], 200);
+
+    } catch (\Exception $e) {
+        return response()->json([
+            'status'  => false,
+            'message' => 'An error occurred while fetching the complaints list.',
             'error'   => $e->getMessage()
         ], 500);
     }

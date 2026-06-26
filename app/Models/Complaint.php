@@ -12,12 +12,13 @@ class Complaint extends Model
     protected $primaryKey = 'id';
 
     protected $fillable = [
+            'title',
         'reference_number',
         'user_id',
+        'is_anonymous',
         'sector_id',
         'complaint_type_id',
-        'location',
-        'description',
+         'description',
         'status',
     ];
 

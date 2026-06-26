@@ -17,6 +17,7 @@ class MayaSeeder extends Seeder
                 'name'              => 'Student_Experimental',
                 'email'             => 'mayaalkadi5@gmail.com',
                 'password'          => Hash::make('12345'),
+                'university_id' =>123456789,
                 'Role_status' => 0,
 
              ]);

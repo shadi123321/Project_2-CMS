@@ -18,6 +18,7 @@ class UserFactory extends Factory
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
+            'university_id' => $this->generateUniversityId(),
             'password' => Hash::make('password'),
             'Role_status' => 0,
             'academic_year' => $academicYear,
@@ -25,6 +26,10 @@ class UserFactory extends Factory
             'sector_id' => null,
         ];
     }
+    private function generateUniversityId(): string
+{
+    return (string) fake()->unique()->numerify('#########'); // 9 digits
+}
 
     public function employee()
     {

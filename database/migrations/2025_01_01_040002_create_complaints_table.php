@@ -15,12 +15,14 @@ return new class extends Migration
 
     $table->id();
 
+$table->string('title');
     $table->string('reference_number')->unique();
 
     // صاحب الشكوى
     $table->foreignId('user_id')
           ->constrained('users')
           ->cascadeOnDelete();
+            $table->boolean('is_anonymous')->default(false);
 
     // القطاع المسؤول
     $table->unsignedBigInteger('sector_id');
@@ -35,8 +37,7 @@ return new class extends Migration
           ->constrained('complaint_types')
           ->cascadeOnDelete();
 
-    $table->string('location')->nullable();
-
+ 
     $table->text('description')->nullable();
 
     $table->enum('status', [

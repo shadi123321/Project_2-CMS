@@ -44,6 +44,9 @@ Route::middleware(['jwt2', 'verified', 'role:student'])->group(function () {
         Route::get('profile', [StudentController::class, 'profile']);//done
         Route::get('showComplaint', [StudentController::class, 'showComplaint']);
         Route::get('/show/{id}', [StudentController::class, 'show']);
+                Route::get('/Latest5Complains', [StudentController::class, 'Latest5Complains']);
+
+         
 
 });
 
