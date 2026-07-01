@@ -302,7 +302,8 @@ public function Latest5Complains()
             ->get()
             ->map(function ($complaint) {
                 return [
-                    'id'               => $complaint->id,
+                   // 'id'               => $complaint->id,
+                    'title'            =>$complaint->title,
                     'reference_number' => $complaint->reference_number,
                     'status'           => $complaint->status,
                     'complaint_type'   => $complaint->complaintType->name ?? null,

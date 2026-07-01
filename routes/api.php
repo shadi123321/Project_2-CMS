@@ -1,18 +1,16 @@
 
   <?php
 
-         use App\Http\Controllers\AuthController;
-         use App\Http\Controllers\UserController;
-                  use App\Http\Controllers\StudentController;
-
-     use App\Http\Controllers\AdminController;
+   use App\Http\Controllers\AuthController;
+   use App\Http\Controllers\UserController;
+   use App\Http\Controllers\StudentController;
+   use App\Http\Controllers\AdminController;
+   use App\Http\Controllers\EmployeeController;
    use Illuminate\Support\Facades\Route;
-  use App\Http\Middleware\JwtMiddleware;
-
+   use App\Http\Middleware\JwtMiddleware;
     Route::get('/', function () {
     return response()->json(['message' => 'Hello world!']);
     });
-
   Route::post('/register', [AuthController::class, 'register']);
   Route::post('/login', [AuthController::class, 'login']);
 
@@ -71,7 +69,10 @@ Route::middleware(['jwt2', 'verified', 'role:admin'])->group(function () {
    Route::delete('/deleteGovernmentEntity/{id}', [AdminController::class, 'deleteGovernmentEntity']);
    Route::post('/addGovernmentEntity', [AdminController::class, 'addGovernmentEntity']);
    Route::get('/reports/complaints/daily/pdf', [AdminController::class, 'MonitoringComplainsDailyPDF']);
-
   });
-
+////////////////////////////////////////////////////////
+     Route::middleware(['jwt2', 'verified', 'role:employee'])->group(function ()  {
+     Route::get('/showComplaintsByEmployeeSector', [EmployeeController::class, 'showComplaintsByEmployeeSector']);
+     Route::get('/complaints', [EmployeeController::class, 'complaints']);
+  });
   ///asdfasdf

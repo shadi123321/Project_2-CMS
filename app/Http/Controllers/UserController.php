@@ -271,6 +271,6 @@ public function EmployeeAddNote(StoreComplaintNoteRequest $request)
       'handled_by'   => "Empolyee:".$employee->name,
         'data'    => $history->note,
     ], 201);
+    
 }
-
 }
