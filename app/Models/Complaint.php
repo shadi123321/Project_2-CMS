@@ -2,59 +2,89 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
 class Complaint extends Model
 {
     use HasFactory;
 
-    protected $primaryKey = 'id';
-
     protected $fillable = [
-            'title',
+        'title',
         'reference_number',
         'user_id',
         'is_anonymous',
         'sector_id',
         'complaint_type_id',
-         'description',
+        'description',
         'status',
+        'priority',
+        'locked_by',
+        'locked_at',
     ];
 
-    /*
-    |----------------------------
-    | Relations
-    |----------------------------
-    */
+    protected $casts = [
+        'is_anonymous' => 'boolean',
+        'locked_at' => 'datetime',
+    ];
 
-    // صاحب الشكوى (طالب)
+    /**
+     * Complaint owner.
+     */
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id', 'id');
     }
 
-    // القطاع المسؤول
+    /**
+     * Responsible sector.
+     */
     public function sector()
     {
         return $this->belongsTo(Sector::class, 'sector_id', 'sector_id');
     }
 
-    // نوع الشكوى
+    /**
+     * Complaint type.
+     */
     public function complaintType()
     {
-        return $this->belongsTo(ComplaintType::class);
+        return $this->belongsTo(
+            ComplaintType::class,
+            'complaint_type_id',
+            'id'
+        );
     }
 
-    // المرفقات
+    /**
+     * Employee who locked the complaint.
+     */
+    public function lockedBy()
+    {
+        return $this->belongsTo(User::class, 'locked_by', 'id');
+    }
+
+    /**
+     * Complaint attachments.
+     */
     public function attachments()
     {
-        return $this->hasMany(ComplaintAttachment::class, 'complaint_id', 'id');
+        return $this->hasMany(
+            ComplaintAttachment::class,
+            'complaint_id',
+            'id'
+        );
     }
 
-    // (اختياري) سجل التغييرات
+    /**
+     * Complaint status history.
+     */
     public function histories()
     {
-        return $this->hasMany(ComplaintStatusHistory::class, 'complaint_id', 'complaint_id');
+        return $this->hasMany(
+            ComplaintStatusHistory::class,
+            'complaint_id',
+            'id'
+        );
     }
 }

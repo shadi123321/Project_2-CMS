@@ -23,7 +23,7 @@ class AdminSeeder extends Seeder
                 'Role_status' => 2,
 
              ]);
-            $admin->assignRole('student'); // Spatie
+            $admin->assignRole('employee'); // Spatie
         }
     }
 }

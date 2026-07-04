@@ -2,10 +2,10 @@
 
 namespace Database\Factories;
 
-use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use App\Models\Sector;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\Hash;
 
 class UserFactory extends Factory
 {
@@ -18,48 +18,95 @@ class UserFactory extends Factory
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
+
             'university_id' => $this->generateUniversityId(),
+
             'password' => Hash::make('password'),
-            'Role_status' => 0,
+
+            // Roles
+            'Role_status' => 0, // student by default
+
+            // Account status (NEW)
+            'is_active' => true,
+
+            // Rating (NEW - usually null for students)
+            'manager_rating' => null,
+
+            // Student info
             'academic_year' => $academicYear,
-            'specialization' => $academicYear >= 4 ? fake()->randomElement(['AI', 'SE', 'NE']) : null,
+            'specialization' => $academicYear >= 4
+                ? fake()->randomElement(['AI', 'SE', 'NE'])
+                : null,
+
+            // Sector (nullable)
             'sector_id' => null,
         ];
     }
-    private function generateUniversityId(): string
-{
-    return (string) fake()->unique()->numerify('#########'); // 9 digits
-}
 
+    /**
+     * Generate 9-digit university ID
+     */
+    private function generateUniversityId(): string
+    {
+        return (string) fake()->unique()->numerify('#########');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Employee State
+    |--------------------------------------------------------------------------
+    */
     public function employee()
     {
         return $this->state(function () {
-            // FIXED: Using sector_id primary key name
+
             $sector = Sector::inRandomOrder()->first();
+
             return [
                 'Role_status' => 1,
+                'is_active' => true,
+
                 'academic_year' => null,
                 'specialization' => null,
-                'sector_id' => $sector ? $sector->sector_id : Sector::factory(),
+
+                'manager_rating' => fake()->numberBetween(1, 5),
+
+                'sector_id' => $sector?->sector_id,
             ];
         });
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Admin State
+    |--------------------------------------------------------------------------
+    */
     public function admin()
     {
         return $this->state(function () {
             return [
                 'Role_status' => 2,
+                'is_active' => true,
+
                 'academic_year' => null,
                 'specialization' => null,
+
+                'manager_rating' => null,
+
                 'sector_id' => null,
             ];
         });
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | Roles Assignment
+    |--------------------------------------------------------------------------
+    */
     public function configure()
     {
         return $this->afterCreating(function ($user) {
+
             match ($user->Role_status) {
                 0 => $user->assignRole('student'),
                 1 => $user->assignRole('employee'),

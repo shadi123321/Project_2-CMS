@@ -78,8 +78,7 @@ public function login(LoginRequest $request)
                 'status' => 2, // استخدام كود حالة مخصص يعبر عن الحاجة للتوثيق
                 'message' => 'Email is not verified. A verification code has been sent.',
                 'user_id' => $result['user']->id,
-                'government_entity' => $result['user']->governmentEntity,
-                'token' => $result['token'],
+                 'token' => $result['token'],
                 'expires_in' => $result['expires_in'],
             ], 200);
 
@@ -91,8 +90,7 @@ public function login(LoginRequest $request)
                 'token' => $result['token'],
                 'expires_in' => $result['expires_in'],
                 'user_id' => $result['user']->id,
-                'government_entity' => $result['user']->governmentEntity,
-                'role' => $result['user']->getRoleNames()->first()
+                 'role' => $result['user']->getRoleNames()->first()
             ], 200);
 
 

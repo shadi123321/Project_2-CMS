@@ -6,55 +6,58 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
-   public function up(): void
+    public function up(): void
     {
         Schema::create('complaints', function (Blueprint $table) {
 
-    $table->id();
+            $table->id();
 
-$table->string('title');
-    $table->string('reference_number')->unique();
+            $table->string('title');
 
-    // صاحب الشكوى
-    $table->foreignId('user_id')
-          ->constrained('users')
-          ->cascadeOnDelete();
+            $table->string('reference_number')->unique();
+
+            $table->foreignId('user_id')
+                  ->constrained('users')
+                  ->restrictOnDelete();
+
             $table->boolean('is_anonymous')->default(false);
 
-    // القطاع المسؤول
-    $table->unsignedBigInteger('sector_id');
+            $table->foreignId('sector_id')
+                  ->constrained('sectors', 'sector_id')
+                  ->restrictOnDelete();
 
-    $table->foreign('sector_id')
-          ->references('sector_id')
-          ->on('sectors')
-          ->onDelete('restrict');
+            $table->foreignId('complaint_type_id')
+                  ->constrained('complaint_types')
+                  ->restrictOnDelete();
 
-    // نوع الشكوى
-    $table->foreignId('complaint_type_id')
-          ->constrained('complaint_types')
-          ->cascadeOnDelete();
+            $table->text('description')->nullable();
 
- 
-    $table->text('description')->nullable();
+            $table->enum('status', [
+                'new',
+                'processing',
+                'resolved',
+                'forwarded',
+                'rejected'
+            ])->default('new');
 
-    $table->enum('status', [
-        'new',
-        'processing',
-        'resolved',
-        'forwarded ',
-        'rejected'
-    ])->default('new');
+            $table->enum('priority', [
+                'low',
+                'normal',
+                'high',
+                'urgent'
+            ])->default('normal');
 
-    $table->timestamps();
-});
+            $table->foreignId('locked_by')
+                  ->nullable()
+                  ->constrained('users')
+                  ->nullOnDelete();
+
+            $table->timestamp('locked_at')->nullable();
+
+            $table->timestamps();
+        });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('complaints');

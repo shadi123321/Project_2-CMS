@@ -17,13 +17,16 @@ class ComplaintFactory extends Factory
             'user_id' => User::where('Role_status', 0)->inRandomOrder()->first()?->id
                 ?? User::factory(),
 
+            // الحقل الجديد: علم الإخفاء (مجهول)
+            'is_anonymous' => fake()->boolean(),
+
             'sector_id' => Sector::inRandomOrder()->first()?->sector_id
                 ?? Sector::factory(),
 
             'complaint_type_id' => ComplaintType::inRandomOrder()->first()?->id
                 ?? ComplaintType::factory(),
 
-             'title' => fake()->sentence(3),
+            'title' => fake()->sentence(3),
 
             'description' => fake()->paragraph(),
 
@@ -34,6 +37,13 @@ class ComplaintFactory extends Factory
                 'forwarded',
                 'rejected'
             ]),
+
+            // الحقل الجديد: الأولوية
+            'priority' => fake()->randomElement(['low', 'normal', 'high', 'urgent']),
+
+            // أعمدة القفل: تترك فارغة (null) افتراضياً لأن القفل يُفعّل لاحقاً
+            'locked_by' => null,
+            'locked_at' => null,
         ];
     }
 }

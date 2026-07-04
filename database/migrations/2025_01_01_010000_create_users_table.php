@@ -6,29 +6,46 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /**
+     * Run the migrations.
+     */
     public function up(): void
     {
         Schema::create('users', function (Blueprint $table) {
 
             $table->id();
 
+            // Basic Information
             $table->string('name');
             $table->string('email')->unique();
-$table->string('university_id', 9)->unique()->nullable();
+            $table->string('university_id', 9)->unique()->nullable();
+
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
 
-            // NEW: citizen = 0, employee = 1, admin = 2 (اختياري)
+            // Roles
+            // 0 = Citizen
+            // 1 = Employee
+            // 2 = Admin
             $table->boolean('Role_status')->default(0);
-    $table->unsignedTinyInteger('academic_year')->nullable();
-    $table->string('specialization')->nullable();
- 
-      $table->unsignedBigInteger('sector_id')->nullable();
 
-$table->foreign('sector_id')
-      ->references('sector_id')
-      ->on('sectors')
-      ->onDelete('set null');
+            // Account Status
+            $table->boolean('is_active')->default(true);
+
+            // Employee Performance Rating
+            $table->unsignedTinyInteger('manager_rating')->nullable();
+
+            // Student Information
+            $table->unsignedTinyInteger('academic_year')->nullable();
+            $table->string('specialization')->nullable();
+
+            // Employee Sector
+            $table->unsignedBigInteger('sector_id')->nullable();
+
+            $table->foreign('sector_id')
+                  ->references('sector_id')
+                  ->on('sectors')
+                  ->nullOnDelete();
 
             $table->rememberToken();
             $table->timestamps();
@@ -49,11 +66,14 @@ $table->foreign('sector_id')
             $table->integer('last_activity')->index();
         });
     }
-    
+
+    /**
+     * Reverse the migrations.
+     */
     public function down(): void
     {
-        Schema::dropIfExists('users');
-        Schema::dropIfExists('password_reset_tokens');
         Schema::dropIfExists('sessions');
+        Schema::dropIfExists('password_reset_tokens');
+        Schema::dropIfExists('users');
     }
 };
