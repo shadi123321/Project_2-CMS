@@ -21,6 +21,12 @@ class MayaSeeder extends Seeder
                 'Role_status' => 0,
 
              ]);
+
+            // ⚠️ إصلاح — نفس مشكلة AdminSeeder: email_verified_at مو
+            // بـ $fillable، فـ create([...]) كان يتجاهله بصمت
+            $student->email_verified_at = now();
+            $student->save();
+
             $student->assignRole('student'); // Spatie
         }
     }

@@ -14,14 +14,17 @@ use Illuminate\Support\Facades\DB;
 | اثنين بنفس القسم من فتح والعمل على نفس الشكوى بالتزامن.
 |
 | - acquireLock(): يُستدعى عند فتح الشكوى (تفاصيل/مودال) — يفشل لو كانت
-|   مقفولة فعلياً لموظف آخر وقفله لم ينتهِ بعد.
-| - releaseLock(): تصرف صريح (رفض / تحويل لزميل / إغلاق الشكوى).
-| - LOCK_TIMEOUT_MINUTES: القفل يُعتبر منتهي الصلاحية تلقائياً بعد هذي
-|   المدة من عدم التفاعل، فيستطيع أي موظف آخر فتحها من جديد.
+|   مقفولة فعلياً لموظف آخر.
+| - releaseLock(): يُستدعى حصراً بثلاث حالات: رفض (rejected)، إنجاز نهائي
+|   (resolved)، أو تحويل لزميل (transferToColleague).
+| ⚠️ لا يوجد أي فك قفل تلقائي بسبب الوقت — القفل يبقى إلى أن يُتخذ أحد
+| الإجراءات الثلاثة أعلاه صراحةً، بصرف النظر عن مدة عدم النشاط.
 |==========================================================================
 */
 class ComplaintLockService
 {
+    // ⛔ لم تعد تُستخدم فعلياً بعد إلغاء الفك التلقائي (expireIfStale معطّلة)،
+    // أبقيتها فقط لو احتجتوها مستقبلاً كمرجع
     public const LOCK_TIMEOUT_MINUTES = 5;
 
     /**
@@ -37,7 +40,7 @@ class ComplaintLockService
 
             $this->expireIfStale($complaint);
 
-            // مقفولة فعلياً لموظف آخر ولم تنتهِ صلاحية القفل بعد
+            // مقفولة فعلياً لموظف آخر — القفل ما بينفك تلقائياً بعد الآن
             if ($complaint->locked_by && $complaint->locked_by !== $userId) {
                 $lockedByName = $complaint->lockedByUser?->name ?? 'another staff member';
                 throw new Exception(
@@ -101,19 +104,18 @@ class ComplaintLockService
     }
 
     /**
-     * فحص هل القفل الحالي على الشكوى انتهت صلاحيته (5 دقائق بدون تفاعل)،
-     * وإذا كان كذلك يفكّه أوتوماتيكياً.
+     * ⚠️ تعديل جذري حسب الطلب الصريح — كانت هاي الدالة تفكّ القفل تلقائياً
+     * بعد 5 دقائق بدون تفاعل. تم إلغاء هذا السلوك بالكامل: الموظف ممكن
+     * يستلم شكوى وينتهي دوامه قبل ما يحلّها (يسكّر المتصفح، يروح لبيته)،
+     * وما لازم شكوى تنفتح تلقائياً لزميل تاني بسبب انتهاء وقت بس. القفل
+     * هلق ما ينفك إلا بالطرق الصريحة الثلاث: رفض (rejected)، إنجاز نهائي
+     * (resolved)، أو تحويل لزميل (transferToColleague) — تماماً متل ما
+     * اتفقنا سابقاً. الدالة نفسها أُبقيت (بدل حذفها) حتى لا نكسر أي مكان
+     * يستدعيها (acquireLock, indexByEntity)، بس صارت لا تفعل شيء إطلاقاً.
      */
     public function expireIfStale(Complaint $complaint): void
     {
-        if (!$complaint->locked_by || !$complaint->locked_at) {
-            return;
-        }
-
-        if ($complaint->locked_at->lt(now()->subMinutes(self::LOCK_TIMEOUT_MINUTES))) {
-            $complaint->locked_by = null;
-            $complaint->locked_at = null;
-            $complaint->save();
-        }
+        // ⛔ معطّلة عمداً — لا يوجد أي فك قفل تلقائي بسبب الوقت بعد الآن
+        return;
     }
 }

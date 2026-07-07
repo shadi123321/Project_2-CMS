@@ -38,9 +38,13 @@ class AdminController extends Controller
             'name'              => $request->name,
             'email'             => $request->email,
             'password'          => Hash::make($request->password),
-            'email_verified_at' => now(),
             'sector_id'         => $request->sector_id,
         ]);
+
+        // ⚠️ إصلاح جذري — نفس مشكلة storeUser: email_verified_at مو بـ
+        // $fillable، فكان يُتجاهل بصمت جوّا create([...]) فوق
+        $user->email_verified_at = now();
+        $user->save();
 
         $user->assignRole('employee');
 

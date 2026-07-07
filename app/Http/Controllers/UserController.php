@@ -70,6 +70,18 @@ class UserController extends Controller
             }
         }
 
+        // ✅ جديد — الأولوية تُعطى فقط للشكوى بحالة "new" (لسا بدورها،
+        // ما أخذها حدا بعد). أي حالة تانية (processing/forwarded/rejected/
+        // resolved) يعني الشكوى أخذت دورها بالطابور فعلياً، فتغيير
+        // أولويتها بعد هذي النقطة ماله معنى منطقي — رفضتها صريحاً بدل
+        // ما تُنفَّذ بصمت وتضلّل الموظف.
+        if ($complaint->status !== 'new') {
+            return response()->json([
+                'status'  => false,
+                'message' => "Priority can only be set on new complaints. This complaint is already '{$complaint->status}' and has taken its place in the queue.",
+            ], 422);
+        }
+
         $complaint->priority = $request->priority;
         $complaint->save();
 
@@ -185,14 +197,23 @@ class UserController extends Controller
         }
 
         try {
-            // فك القفل الحالي (يتأكد أن المستدعي هو من يملكه)
+            // ⚠️ إصلاح جذري — كان يفكّ القفل بالكامل (locked_by = null)
+            // ثم يرجّع الحالة new، يعني الشكوى ترجع "حرة" لأي موظف بالقسم
+            // (حتى الموظف نفسه اللي حوّلها ممكن يفتحها ويقفلها لحاله من
+            // جديد — يلغي الهدف الكامل من التحويل!). هلق: فكّ القفل الحالي
+            // (تأكيد إنه هو مالكه)، وبعدها قفلها مباشرة للزميل الجديد
+            // تحديداً — فمجرد ما يفتحها هو (أو حتى قبل ما يفتحها)، تكون
+            // مقفولة له هو فقط، وأي حد تاني (بما فيه الموظف الأصلي اللي
+            // حوّلها) يترفض بنفس رسالة القفل العادية لو حاول يفتحها.
             $this->lockService->releaseLock($request->reference_number, $employee->id);
+            $this->lockService->acquireLock($request->reference_number, $colleague->id);
         } catch (\Exception $e) {
             return response()->json(['status' => false, 'message' => $e->getMessage()], 423);
         }
 
-        // ✅ حسب الطلب الصريح: التحويل لزميل يرجع الحالة لـ "new" لتظهر
-        // بالقائمة العامة للقسم من جديد لكل الموظفين، وليس مقفولة تلقائياً للزميل
+        // ✅ الحالة ترجع لـ "new" (تظهر بتبويب New)، لكنها هلق مقفولة
+        // مباشرة على الزميل المحدَّد تحديداً (شوف الفقرة فوق) — مو حرة
+        // لأي موظف بالقسم كما كان سابقاً
         $complaint->status = 'new';
         $complaint->save();
 
@@ -320,6 +341,9 @@ class UserController extends Controller
                 'histories' => fn($q) => $q
                     ->with('handler')
                     ->orderBy('changed_at', 'asc'),
+                // ✅ جديد — بروفايل الطالب صاحب الشكوى (لعرضه مباشرة بصفحة
+                // التفاصيل بدل الاعتماد على زر منفصل)
+                'user',
             ])
             ->firstOrFail();
 
@@ -382,6 +406,13 @@ class UserController extends Controller
                 'description'      => $complain->description ?? null,
                 'location'         => $complain->location ?? null,
                 'histories'        => $histories,
+                // ✅ جديد — بروفايل الطالب صاحب الشكوى، يُخفى تلقائياً لو
+                // مجهول الهوية (نفس منطق indexByEntity بالضبط)
+                'is_anonymous'           => (bool) $complain->is_anonymous,
+                'student_name'           => $complain->is_anonymous ? null : $complain->user?->name,
+                'student_email'          => $complain->is_anonymous ? null : $complain->user?->email,
+                'student_academic_year'  => $complain->is_anonymous ? null : $complain->user?->academic_year,
+                'student_specialization' => $complain->is_anonymous ? null : $complain->user?->specialization,
             ],
         ]);
     }
@@ -445,8 +476,16 @@ class UserController extends Controller
                     'created_at'        => $complaint->created_at,
                     // ✅ جديد — بروفايل الطالب صاحب الشكوى (زر "Student" بالواجهة،
                     // بدل عرض عمود اسم/إيميل بكل صف لتوفير مساحة الجدول)
-                    'student_name'      => $complaint->user?->name,
-                    'student_email'     => $complaint->user?->email,
+                    // ⚠️ إصلاح — كانت ترجع الاسم/الإيميل دائماً بصرف النظر
+                    // عن is_anonymous، يعني شكوى "مجهول الهوية" من الموبايل
+                    // كانت تكشف هوية الطالب فعلياً للموظف رغم اختياره صراحة
+                    // إخفاءها. هلق تُخفى تلقائياً لو is_anonymous = true
+                    'is_anonymous'      => (bool) $complaint->is_anonymous,
+                    'student_name'      => $complaint->is_anonymous ? null : $complaint->user?->name,
+                    'student_email'     => $complaint->is_anonymous ? null : $complaint->user?->email,
+                    // ✅ جديد — الاختصاص والسنة الدراسية بنفس بطاقة البروفايل
+                    'student_academic_year'  => $complaint->is_anonymous ? null : $complaint->user?->academic_year,
+                    'student_specialization' => $complaint->is_anonymous ? null : $complaint->user?->specialization,
                     // ✅ جديد — Concurrency Control
                     'locked_by'         => $complaint->locked_by,
                     'locked_by_name'    => $complaint->lockedByUser?->name,

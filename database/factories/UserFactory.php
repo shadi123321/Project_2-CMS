@@ -23,6 +23,13 @@ class UserFactory extends Factory
 
             'password' => Hash::make('password'),
 
+            // ⚠️ إصلاح — كان محذوفاً بالكامل من هاي النسخة! بدونه، كل
+            // مستخدم تجريبي (طالب أو موظف) بينخلق بـ email_verified_at =
+            // null، يعني كل واحد فيهم رح يحتاج يوثّق إيميله عبر OTP قبل
+            // ما يقدر يستخدم أي رابط محمي بـ middleware('verified') —
+            // وهاي مشكلة فعلية لأي حساب تجريبي بالسيدر (مش بس الأدمن).
+            'email_verified_at' => now(),
+
             // Roles
             'Role_status' => 0, // student by default
 
@@ -100,6 +107,30 @@ class UserFactory extends Factory
 
     /*
     |--------------------------------------------------------------------------
+    | Manager State
+    |--------------------------------------------------------------------------
+    */
+    public function manager()
+    {
+        // ⚠️ إضافة — هاي الحالة كانت غير موجودة إطلاقاً بهاي النسخة، يعني
+        // ما كان في أي طريقة تنشئ Manager تجريبي عبر الفاكتوري من الأساس
+        return $this->state(function () {
+            return [
+                'Role_status' => 3,
+                'is_active' => true,
+
+                'academic_year' => null,
+                'specialization' => null,
+
+                'manager_rating' => null,
+
+                'sector_id' => null,
+            ];
+        });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | Roles Assignment
     |--------------------------------------------------------------------------
     */
@@ -107,10 +138,16 @@ class UserFactory extends Factory
     {
         return $this->afterCreating(function ($user) {
 
+            // ⚠️ إصلاح — match() بدون default كان رح يرمي
+            // UnhandledMatchError (خطأ 500 كامل يوقف التنفيذ) لأي قيمة
+            // غير 0/1/2 — بالضبط الحالة اللي كنا رح نوصلها بإضافة manager
+            // (Role_status = 3) لو ما ضفنا هاد الـ default
             match ($user->Role_status) {
                 0 => $user->assignRole('student'),
                 1 => $user->assignRole('employee'),
                 2 => $user->assignRole('admin'),
+                3 => $user->assignRole('manager'),
+                default => null,
             };
         });
     }

@@ -80,6 +80,10 @@ public function login(LoginRequest $request)
                 'user_id' => $result['user']->id,
                  'token' => $result['token'],
                 'expires_in' => $result['expires_in'],
+                // ✅ إضافة احترازية — لم تكن موجودة هنا إطلاقاً من قبل، فكان
+                // pending.role بجهة الـ React يصير undefined من هذي النقطة
+                // بالذات، حتى قبل ما توصل مشكلة 'Role' الكبيرة بـ verifyEmail
+                'role' => $result['user']->getRoleNames()->first(),
             ], 200);
 
 
@@ -122,7 +126,16 @@ public function login(LoginRequest $request)
     return response()->json([
         'status' => 1,
         'message' => 'Email verified successfully.',
-        'Role'=> $user->getRoleNames()->first()
+        // ⚠️ إصلاح جذري — كانت 'Role' بحرف R كبير! الـ React عندك يقرأ
+        // res.data.role (بحرف صغير) بدالة verify() بـ AuthContext.jsx —
+        // بما إن JavaScript حساس لحالة الأحرف بأسماء الخصائص، كان
+        // res.data.role يرجع undefined دائماً، فيسقط الكود على
+        // pending.role (وهو كمان undefined لأن استجابة login أصلاً ما
+        // كانت ترجع role إطلاقاً بحالة email_not_verified). النتيجة:
+        // user.role يصير undefined نهائياً بعد كل تحقق OTP، فتظهر رسالة
+        // "Account role not recognized" حتى لو الدور صحيح 100% بقاعدة
+        // البيانات. هذا بالضبط سبب مشكلة Amer.
+        'role'=> $user->getRoleNames()->first()
     ]);
 }
     public function resendCode( )
@@ -135,10 +148,37 @@ public function login(LoginRequest $request)
         $this->verification->sendCode($user);
         return response()->json([
             'message' => 'Verification code resent.',
-            'Role'=> $user->getRoleNames()->first()
+            // ⚠️ إصلاح — نفس مشكلة verifyEmail (Role بحرف كبير بدل role)
+            'role'=> $user->getRoleNames()->first()
 
             ]);
     }
+    /**
+     * ⚠️ إصلاح — كان الراوت GET /me مسجَّل بـ routes/api.php ويشاور على
+     * AuthController::me()، لكن هذا الميثود ما كان موجوداً بالكونترولر
+     * إطلاقاً — يعني كل استدعاء لـ /me كان يطيح بخطأ 500 "Call to
+     * undefined method" بدل ما يرجّع رد. الـ React عندك يستدعي هذا
+     * الرابط تلقائياً بالخلفية (AuthContext refreshUser) كل دقيقة وعند
+     * كل focus للنافذة — كان بيفشل بصمت (catch فاضي بالـ React) فما كان
+     * ظاهر كخطأ واضح بالواجهة، بس ميزة "تحديث الدور تلقائياً" كانت معطّلة
+     * بالكامل بدون ما حدا يلاحظ.
+     */
+    public function me()
+    {
+        $user = Auth::user();
+
+        if (!$user) {
+            return response()->json(['status' => false, 'message' => 'Unauthorized'], 401);
+        }
+
+        return response()->json([
+            'status' => true,
+            'user_id' => $user->id,
+            'role'    => $user->getRoleNames()->first(),
+            'government_entity' => $user->sector_id,
+        ]);
+    }
+
     /**
      * Logout user
      */

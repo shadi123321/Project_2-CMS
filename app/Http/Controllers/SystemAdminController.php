@@ -92,10 +92,19 @@ class SystemAdminController extends Controller
             'name'              => $request->name,
             'email'             => $request->email,
             'password'          => Hash::make($request->password),
-            'email_verified_at' => now(),
             'sector_id'         => $request->sector_id,
             'is_active'         => true,
         ]);
+
+        // ⚠️ إصلاح جذري — email_verified_at مو موجود بـ $fillable بموديل
+        // User، فتمريره جوّا User::create([...]) فوق كان يُتجاهل بصمت
+        // تام (نفس مشكلة is_anonymous/title من قبل). النتيجة: أي مستخدم
+        // يُنشأ من هون (بما فيهم Amer) يضل email_verified_at = null، يعني
+        // أول تسجيل دخول له بيرجع status:2 (email_not_verified) بدل
+        // status:1 (success) مباشرة — وهذا بالضبط اللي كشف مشكلة 'Role'
+        // الكبيرة بـ verifyEmail. الإسناد المباشر هون يتجاوز قيد fillable بأمان.
+        $user->email_verified_at = now();
+        $user->save();
 
         $user->assignRole($request->role);
 
