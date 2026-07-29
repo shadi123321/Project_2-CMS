@@ -4,8 +4,9 @@ use Illuminate\Support\Facades\Log;
   use Illuminate\Http\Request;
   use App\Models\User;
   use Illuminate\Support\Facades\Auth;
-  use Tymon\JWTAuth\Facades\JWTAuth;
-  use Tymon\JWTAuth\Exceptions\JWTException;
+   use PHPOpenSourceSaver\JWTAuth\Exceptions\JWTException;
+  use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
+ 
   use Illuminate\Support\Facades\Mail;
   use App\Services\EmailVerificationService;
   use App\Services\AuthService;

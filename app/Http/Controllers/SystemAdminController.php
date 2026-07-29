@@ -1,7 +1,6 @@
 <?php
 
 namespace App\Http\Controllers;
-
 /*
 |==========================================================================
 | SystemAdminController — جديد بالكامل

@@ -4,7 +4,8 @@
    use App\Http\Controllers\UserController;
    use App\Http\Controllers\StudentController;
    use App\Http\Controllers\AdminController;
-   use App\Http\Controllers\SystemAdminController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\SystemAdminController;
     use Illuminate\Support\Facades\Route;
    use App\Http\Middleware\JwtMiddleware;
     Route::get('/', function () {
@@ -45,8 +46,12 @@ Route::middleware(['jwt2', 'verified', 'role:student'])->group(function () {
         Route::get('showComplaint', [StudentController::class, 'showComplaint']);
         Route::get('/show/{id}', [StudentController::class, 'show']);
         Route::get('/Latest5Complains', [StudentController::class, 'Latest5Complains']);
-
-         
+ 
+        Route::get('/all_Notification', [NotificationController::class, 'all_Notification']); // جلب كل الإشعارات والعداد
+    Route::get('/select_Notification/{id}', [NotificationController::class, 'select_Notification']); // تحديد إشعار كمقروء
+    Route::delete('/delete_notification/{id}', [NotificationController::class, 'delete_notification']); // حذف إشعار محدد
+    Route::delete('/delete_all', [NotificationController::class, 'delete_all']); // حذف جميع الإشعارات
+       Route::post('update-fcm-token', [StudentController::class, 'updateFcmToken']);
 
 });
 

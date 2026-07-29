@@ -15,10 +15,10 @@ class AdminSeeder extends Seeder
              //  $admin = User::where('email', 'admin@test.com')->first();
 
         // لا تنشئ مستخدم جديد إذا كان موجودًا
-        if (!User::where('email', 'alsrawe090@gmail.com')->exists()) {
+        if (!User::where('email', 'hamzehshadi0@gmail.com')->exists()) {
             $admin = User::create([
                 'name'              => 'Super Admin',
-                'email'             => 'alsrawe090@gmail.com',
+                'email'             => 'hamzehshadi0@gmail.com',
                 'password'          => Hash::make('12345'),
                 'Role_status' => 2,
 
@@ -30,10 +30,9 @@ class AdminSeeder extends Seeder
             // الأدمن هذا كان رح يُطلب منه رمز تحقق (OTP) عند أول تسجيل
             // دخول رغم إنه حساب تجريبي جاهز. الإسناد المباشر هون (مو عبر
             // fill/create/update) يتجاوز قيد fillable بأمان.
-            $admin->email_verified_at = now();
-            $admin->save();
+             $admin->save();
 
-            $admin->assignRole('admin'); // Spatie
+            $admin->assignRole('employee '); // Spatie
         }
     }
 }

@@ -32,6 +32,9 @@ use App\Models\Complaint;
 use App\Models\ComplaintStatusHistory;
 use App\Models\User;
 use App\Services\ComplaintService;
+use App\Services\ComplaintNotificationService;
+
+
 use App\Services\ComplaintLockService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -40,11 +43,14 @@ class UserController extends Controller
 {
     private $statusService;
     private $lockService;
+   private $NotificationService;
 
-    public function __construct(ComplaintService $statusService, ComplaintLockService $lockService)
+    public function __construct(ComplaintService $statusService, ComplaintLockService $lockService,ComplaintNotificationService $NotificationService)
     {
         $this->statusService = $statusService;
         $this->lockService = $lockService;
+                $this->NotificationService = $NotificationService;
+
     }
 
     // ──────────────────────────────────────────────
@@ -352,6 +358,7 @@ class UserController extends Controller
         // لم يكن يفحص القسم إطلاقاً. الآن: إذا كان المستدعي "موظف" فقط
         // (وليس admin أو manager)، يُمنع من رؤية شكوى خارج قسمه تماماً.
         $actor = auth()->user();
+        
         if ($actor && $actor->hasRole('employee') && !$actor->hasRole('admin') && !$actor->hasRole('manager')) {
             if ($complain->sector_id !== $actor->sector_id) {
                 abort(403, 'You are not authorized to view complaints outside your sector.');
@@ -552,7 +559,7 @@ class UserController extends Controller
             'note'         => $request->note,
             'changed_at'   => now(),
         ]);
-
+$this->NotificationService->sendNoteAddedNotification($complaint);
         return response()->json([
             'status'     => true,
             'message'    => 'Note added successfully',

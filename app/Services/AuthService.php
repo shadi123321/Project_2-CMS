@@ -3,9 +3,9 @@
 namespace App\Services;
 use Illuminate\Support\Facades\Log;
 use App\Models\User;
-use Tymon\JWTAuth\Facades\JWTAuth;
+use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 use Illuminate\Support\Facades\Hash;
-use Tymon\JWTAuth\Exceptions\JWTException;
+use PHPOpenSourceSaver\JWTAuth\Exceptions\JWTException;
 use App\Services\EmailVerificationService;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Cache;
@@ -96,7 +96,7 @@ $user = Cache::remember($cacheKey, 300, function () use ($email) {
     if (is_null($user->email_verified_at)) {
         // إرسال كود التفعيل بشكل آمن
         try {
-            $this->verification->sendCode($user);
+       //     $this->verification->sendCode($user);
         } catch (\Exception $e) {
             // سجل الخطأ إذا فشل إرسال الإيميل حتى لا يتوقف التطبيق بالكامل عن العمل
             Log::error("Failed to send verification code to {$user->email}: " . $e->getMessage());

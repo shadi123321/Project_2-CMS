@@ -11,12 +11,13 @@ namespace App\Http\Controllers;
    use App\Services\AddAttachmentService;
    use App\Models\ComplaintAttachment;
    use Illuminate\Support\Facades\DB;
+   use Illuminate\Support\Facades\Validator;
+
  
 class StudentController extends Controller
 {
     protected $attachmentService;
-    protected $storeRepository;
-
+ 
     public function __construct(AddAttachmentService $attachmentService)
     {
         $this->attachmentService = $attachmentService;
@@ -325,4 +326,44 @@ public function Latest5Complains()
         ], 500);
     }
 }
+ public function updateFcmToken(Request $request)
+    {
+        // 1. التحقق من صحة التوكن
+        $validator = Validator::make($request->all(), [
+            'fcm_token' => 'required|string|max:255',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        // 2. جلب المستخدم المسجل حالياً (باستخدام JWT أو Sanctum)
+         $user = auth('api')->user();
+
+        if (!$user) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Unauthenticated. Please login first.'
+            ], 401);
+        }
+
+        
+        // 4. تحديث التوكن
+        $user->fcm_token = $request->fcm_token;
+        $user->save();
+
+        // 5. إرجاع استجابة نجاح
+        return response()->json([
+            'status' => true,
+            'message' => 'FCM token updated successfully.',
+            'data' => [
+                'fcm_token' => $user->fcm_token
+            ]
+        ], 200);
+    }
+
+    
 }

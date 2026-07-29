@@ -9,16 +9,20 @@ use Exception;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+
 
 class ComplaintService
 {
     protected ComplaintRepository $complaintRepo;
     protected ComplaintLockService $lockService;
+    protected $notificationService;
 
-    public function __construct(ComplaintRepository $complaintRepo, ComplaintLockService $lockService)
+    public function __construct(ComplaintRepository $complaintRepo, ComplaintLockService $lockService,ComplaintNotificationService $notificationService)
     {
         $this->complaintRepo = $complaintRepo;
         $this->lockService   = $lockService;
+        $this->notificationService = $notificationService;
     }
 
     /* =========================
@@ -93,7 +97,11 @@ class ComplaintService
                     // تغيير الحالة نفسه أهم وقد نجح فعلاً
                 }
             }
+Log::info('Before notification');
 
+$this->notificationService->sendStatusChangedNotification($complain);
+
+Log::info('After notification');
             return $complain;
         });
     }
