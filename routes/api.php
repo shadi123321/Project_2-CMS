@@ -6,6 +6,7 @@
    use App\Http\Controllers\AdminController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\SystemAdminController;
+use App\Http\Controllers\ErrorLogController;
     use Illuminate\Support\Facades\Route;
    use App\Http\Middleware\JwtMiddleware;
     Route::get('/', function () {
@@ -124,5 +125,12 @@ Route::middleware(['jwt', 'verified', 'role:admin'])
         Route::post('/users', [SystemAdminController::class, 'storeUser']);
         Route::put('/users/{id}/role', [SystemAdminController::class, 'updateUserRole']);
         Route::delete('/users/{id}', [SystemAdminController::class, 'destroyUser']);
+
+        // ✅ جديد — واجهة تتبّع الأخطاء (Error Logs)
+        Route::get('/error-logs', [ErrorLogController::class, 'index']);
+        Route::get('/error-logs/{id}', [ErrorLogController::class, 'show']);
+        Route::put('/error-logs/{id}/resolve', [ErrorLogController::class, 'markResolved']);
+        Route::delete('/error-logs/{id}', [ErrorLogController::class, 'destroy']);
+        Route::delete('/error-logs', [ErrorLogController::class, 'clear']);
     });
  

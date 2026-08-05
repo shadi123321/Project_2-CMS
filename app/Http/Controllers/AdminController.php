@@ -323,7 +323,7 @@ class AdminController extends Controller
 
 public function MonitoringComplains(Request $request)
 {
-    $perPage = 20;
+    $perPage = 10;
     $page    = $request->get('page', 1);
 
     $data = Cache::remember("complaints:monitoring:page_$page", 300, function () use ($perPage) {

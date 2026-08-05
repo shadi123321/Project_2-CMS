@@ -93,10 +93,20 @@ $user = Cache::remember($cacheKey, 300, function () use ($email) {
     }
 
     /* ---------- Check Email Verification ---------- */
-    if (is_null($user->email_verified_at)) {
+    // ✅ رمز التحقق (OTP) مطلوب فقط لحساب الأدمن — الموظف والنائب يدخلوا
+    // مباشرة بدون أي طلب تحقق إيميل، بغض النظر عن قيمة email_verified_at.
+    $requiresVerification = $user->hasRole('admin');
+
+    if ($requiresVerification && is_null($user->email_verified_at)) {
         // إرسال كود التفعيل بشكل آمن
         try {
-       //     $this->verification->sendCode($user);
+            // ⚠️ إصلاح جذري — هذا السطر كان مُعلَّقاً (تعليق //) بينما
+            // الشرط فوقه (email_not_verified) يضل فعّال! يعني أي حساب
+            // غير موثّق كان يوصل لصفحة "Check your email" دائماً، لكن ولا
+            // كود يتولّد أو يُرسَل أبداً بأول محاولة دخول — الحساب يضل
+            // عالق نهائياً على تلك الصفحة بلا أي كود فعلي وصله (لحد ما
+            // يضغط "Resend code" يدوياً بنفسه).
+            $this->verification->sendCode($user);
         } catch (\Exception $e) {
             // سجل الخطأ إذا فشل إرسال الإيميل حتى لا يتوقف التطبيق بالكامل عن العمل
             Log::error("Failed to send verification code to {$user->email}: " . $e->getMessage());

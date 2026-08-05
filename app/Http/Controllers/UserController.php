@@ -267,7 +267,7 @@ class UserController extends Controller
             $query->where('status', $request->query('status'));
         }
 
-        $complaints = $query->orderByDesc('created_at')->paginate(20);
+        $complaints = $query->orderByDesc('created_at')->paginate(10);
 
         // ✅ جديد — نوع الشكوى + بروفايل الطالب (يُخفى تلقائياً لو الشكوى
         // مقدَّمة كمجهول الهوية من الموبايل؛ الواجهة تعرض "Anonymous" بدلاً
@@ -296,7 +296,7 @@ class UserController extends Controller
     {
         $complaints = Complaint::where('status', 'forwarded')
             ->orderByDesc('created_at')
-            ->paginate(20);
+            ->paginate(10);
 
         return response()->json([
             'status'     => true,
@@ -358,7 +358,7 @@ class UserController extends Controller
         // لم يكن يفحص القسم إطلاقاً. الآن: إذا كان المستدعي "موظف" فقط
         // (وليس admin أو manager)، يُمنع من رؤية شكوى خارج قسمه تماماً.
         $actor = auth()->user();
-        
+
         if ($actor && $actor->hasRole('employee') && !$actor->hasRole('admin') && !$actor->hasRole('manager')) {
             if ($complain->sector_id !== $actor->sector_id) {
                 abort(403, 'You are not authorized to view complaints outside your sector.');
@@ -456,7 +456,7 @@ class UserController extends Controller
             $query->where('complaint_type_id', $request->query('complaint_type_id'));
         }
 
-        $complaints = $query->orderByDesc('created_at')->paginate(20);
+        $complaints = $query->orderByDesc('created_at')->paginate(10);
 
         return response()->json([
             'status' => 'success',

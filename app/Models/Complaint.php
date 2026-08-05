@@ -26,6 +26,12 @@ class Complaint extends Model
     protected $casts = [
         'is_anonymous' => 'boolean',
         'locked_at' => 'datetime',
+        // ✅ جديد — تشفير تفاصيل الشكوى (description). العمود أصلاً TEXT
+        // فما يحتاج توسيع. فك التشفير تلقائي شفّاف — أي كود يقرأ
+        // $complaint->description (بما فيه showComplaint/indexByEntity
+        // اللي زملاؤك شغّالين عليها بميزة الإشعارات) يشتغل بدون أي تغيير،
+        // بيشوف النص الحقيقي واضح، التشفير موجود فقط بقاعدة البيانات.
+        'description' => 'encrypted',
     ];
 
     /**

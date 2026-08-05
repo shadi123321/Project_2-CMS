@@ -40,7 +40,7 @@ class SystemAdminController extends Controller
     {
         $users = User::with('roles')
             ->orderByDesc('created_at')
-            ->paginate(20);
+            ->paginate(10);
 
         return response()->json([
             'status' => true,

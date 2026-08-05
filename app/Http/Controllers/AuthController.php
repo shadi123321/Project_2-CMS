@@ -141,7 +141,20 @@ public function login(LoginRequest $request)
 }
     public function resendCode( )
 {
-        $user =auth('api')->user();  // المستخدم الحالي عبر JWT
+        // ⚠️ إصلاح جذري — auth('api')->user() كان يرجّع null بهاي النقطة
+        // تحديداً (middleware jwt2 يتحقق من التوكن بنجاح لكن ما كان يسجّل
+        // المستخدم رسمياً بنظام Auth بلارافيل) فيطيح بخطأ 500 "Call to a
+        // member function on null". الحل: توثيق مباشر من التوكن، أوثق.
+        try {
+            $user = JWTAuth::parseToken()->authenticate();
+        } catch (JWTException $e) {
+            return response()->json(['message' => 'Invalid or expired token. Please login again.'], 401);
+        }
+
+        if (!$user) {
+            return response()->json(['message' => 'Unauthorized user.'], 401);
+        }
+
       if ($user->email_verified_at !== null) {
          return response()->json(['message' => 'Email already verified.'], 400);
     }
