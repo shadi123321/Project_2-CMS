@@ -136,4 +136,14 @@ class User extends Authenticatable implements JWTSubject
             'id'
         );
     }
+
+
+    //////////////////////////////////////////////////
+    /**
+     * تحديد حقل FCM Token لخدمة الإشعارات
+     */
+    public function routeNotificationForFcm()
+    {
+        return $this->fcm_token;
+    }
 }

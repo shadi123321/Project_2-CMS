@@ -14,7 +14,7 @@ class MayaSeeder extends Seeder
         // لا تنشئ مستخدم جديد إذا كان موجودًا
         if (!User::where('email', 'mayaalkadi5@gmail.com')->exists()) {
             $student = User::create([
-                'name'              => 'Student_Experimental',
+                'name'              => 'Maya Alkadi',
                 'email'             => 'mayaalkadi5@gmail.com',
                 'password'          => Hash::make('12345'),
                 'university_id' =>123456789,
@@ -24,7 +24,7 @@ class MayaSeeder extends Seeder
 
             // ⚠️ إصلاح — نفس مشكلة AdminSeeder: email_verified_at مو
             // بـ $fillable، فـ create([...]) كان يتجاهله بصمت
-            $student->email_verified_at = now();
+            $student->email_verified_at = null;
             $student->save();
 
             $student->assignRole('student'); // Spatie

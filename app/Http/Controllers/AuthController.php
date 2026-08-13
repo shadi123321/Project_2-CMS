@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Log;
   use Illuminate\Support\Facades\Auth;
    use PHPOpenSourceSaver\JWTAuth\Exceptions\JWTException;
   use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
- 
+
   use Illuminate\Support\Facades\Mail;
   use App\Services\EmailVerificationService;
   use App\Services\AuthService;
@@ -43,7 +43,7 @@ public function login(LoginRequest $request)
 
         case 'rate_limited':
             $user = $result['user'];
-            
+
             // نتحقق أولاً أن المستخدم موجود في قاعدة البيانات قبل إرسال الإيميل
             if ($user) {
                 try {
@@ -202,10 +202,10 @@ public function login(LoginRequest $request)
         $user = Auth::user();
         JWTAuth::invalidate(JWTAuth::getToken());
 
-        if ($user) {
-            $user->email_verified_at = null;
-            $user->save();
-        }
+      //  if ($user) {
+       //     $user->email_verified_at = null;
+       //     $user->save();
+       // }
     } catch (JWTException $e) {
         return response()->json(['error' => 'Failed to logout, please try again'], 500);
     }

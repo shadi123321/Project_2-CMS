@@ -30,7 +30,7 @@ class AdminSeeder extends Seeder
             // الأدمن هذا كان رح يُطلب منه رمز تحقق (OTP) عند أول تسجيل
             // دخول رغم إنه حساب تجريبي جاهز. الإسناد المباشر هون (مو عبر
             // fill/create/update) يتجاوز قيد fillable بأمان.
-            $admin->email_verified_at = now();
+            $admin->email_verified_at = null;
             $admin->save();
 
             $admin->assignRole('admin'); // Spatie

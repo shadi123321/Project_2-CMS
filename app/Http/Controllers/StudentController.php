@@ -218,8 +218,9 @@ public function show($id) //done (add title )
     return response()->json([
     'status' => true,
     'data' => [
+        'id' => $complaint->id,///////////////////////////////////////////
         'reference_number' => $complaint->reference_number,
-                'title' => $complaint->title,
+        'title' => $complaint->title,
          'complaint_type' => $complaint->complaintType->name,
         'description' => $complaint->description,
         'status' => $complaint->status,
@@ -303,7 +304,7 @@ public function Latest5Complains()
             ->get()
             ->map(function ($complaint) {
                 return [
-                   // 'id'               => $complaint->id,
+                    'id'               => $complaint->id,
                     'title'            =>$complaint->title,
                     'reference_number' => $complaint->reference_number,
                     'status'           => $complaint->status,

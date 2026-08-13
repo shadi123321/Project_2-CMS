@@ -28,7 +28,7 @@ class UserFactory extends Factory
             // null، يعني كل واحد فيهم رح يحتاج يوثّق إيميله عبر OTP قبل
             // ما يقدر يستخدم أي رابط محمي بـ middleware('verified') —
             // وهاي مشكلة فعلية لأي حساب تجريبي بالسيدر (مش بس الأدمن).
-            'email_verified_at' => now(),
+            'email_verified_at' => null,
 
             // Roles
             'Role_status' => 0, // student by default
@@ -70,6 +70,8 @@ class UserFactory extends Factory
             $sector = Sector::inRandomOrder()->first();
 
             return [
+                      'email_verified_at' => now(),
+
                 'Role_status' => 1,
                 'is_active' => true,
 
@@ -92,6 +94,7 @@ class UserFactory extends Factory
     {
         return $this->state(function () {
             return [
+
                 'Role_status' => 2,
                 'is_active' => true,
 
@@ -116,6 +119,8 @@ class UserFactory extends Factory
         // ما كان في أي طريقة تنشئ Manager تجريبي عبر الفاكتوري من الأساس
         return $this->state(function () {
             return [
+                            'email_verified_at' => now(),
+
                 'Role_status' => 3,
                 'is_active' => true,
 

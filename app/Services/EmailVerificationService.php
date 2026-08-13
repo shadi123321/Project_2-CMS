@@ -22,6 +22,8 @@ use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 
 public function verifyCode(int $code)
 {
+
+//$user=auth('api')->user;
     // ⚠️ إصلاح — نفس مشكلة resendCode بالضبط: auth('api')->user() كان
     // عرضة لإرجاع null. استخدام JWTAuth::parseToken() مباشرة أوثق.
     $user = JWTAuth::parseToken()->authenticate();

@@ -15,6 +15,8 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('type');
             $table->morphs('notifiable');
+            $table->string('title')->nullable();   // حقل العنوان بدون after
+            $table->text('message')->nullable(); // حقل الرسالة بدون after
             $table->text('data');
             $table->timestamp('read_at')->nullable();
             $table->timestamps();
