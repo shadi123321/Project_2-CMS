@@ -49,15 +49,6 @@ class ComplaintService
 
             $userId = Auth::id();
 
-            // ⚠️ إصلاح جذري — هذا الفحص كان نظام قفل ثاني، مستقل تماماً
-            // ومتعارض مع ComplaintLockService (اللي فعلياً شغّال بـ
-            // showComplaint/lockComplaint عبر عمودي locked_by/locked_at).
-            // كان عندك حرفياً نظامين قفل بنفس الوقت: هذا يعتمد على آخر
-            // سجل بجدول complaint_status_histories (مهلة 30 دقيقة)، والآخر
-            // يعتمد على عمود locked_by (مهلة 5 دقائق) — يعني موظف ممكن
-            // يقفل الشكوى فعلياً (locked_by) بس هذا الفحص يرفضه لسبب
-            // مختلف كلياً حتى لو ما في أي قفل فعلي عليها. حذفته بالكامل
-            // والاعتماد فقط على ComplaintLockService كمصدر وحيد للحقيقة.
 
             /* ---------- Status Transition ---------- */
             $this->validateStatusTransition(
@@ -78,7 +69,22 @@ class ComplaintService
 
             /* ---------- Invalidate Cache ---------- */
             Cache::forget("complaint:last-history:{$complain->id}");
-            Cache::forget("complaint:details:{$complain->id}");
+            // ⚠️ إصلاح — كان مكتوب "complaint:details:{id}" (بالجمع)،
+            // بينما StudentController::show() فعلياً بيخزّن وبيقرأ
+            // بمفتاح "complaint:{id}:detail" (بالمفرد). المفتاحين
+            // مختلفين تماماً بنظر لارافيل، فهاد التفريغ كان عملياً
+            // بيمسح مفتاح محدا بيقرأه أصلاً — والمفتاح الحقيقي كان
+            // ضل معبّى بالكاش القديم لغاية 10 دقايق بعد كل تغيير حالة
+            Cache::forget("complaint:{$complain->id}:detail");
+
+            // ✅ جديد — كان ناقص بالكامل. الطالب صاحب الشكوى شايف
+            // حالتها ضمن قائمة "شكاواي" (myComplaints)، وهاي مخزّنة
+            // بالكاش لحالها لكل طالب. بدون هالسطر، تغيير الحالة كان
+            // بيصير فعلياً بقاعدة البيانات بس الطالب بيضل شايف الحالة
+            // القديمة بقائمته لغاية 10 دقايق — بالضبط التضارب المقصود
+            Cache::forget("user:{$complain->user_id}:complaints");
+            Cache::forget("user:{$complain->user_id}:complaints:latest5");
+            Cache::forget("user:{$complain->user_id}:complaints:status_count");
 
             // ✅ محدَّث حسب توضيح صريح لاحق — القفل (الموروث من فتح
             // الشكوى بـ view) يُفكّ بأربع حالات: 1) رفض 2) إنجاز نهائي
@@ -147,7 +153,11 @@ Log::info('After notification');
             );
 
             Cache::forget("complaint:last-history:{$complain->id}");
-            Cache::forget("complaint:details:{$complain->id}");
+            // ⚠️ نفس إصلاح المفتاح المطبَّق بـ changeStatus أعلاه
+            Cache::forget("complaint:{$complain->id}:detail");
+            Cache::forget("user:{$complain->user_id}:complaints");
+            Cache::forget("user:{$complain->user_id}:complaints:latest5");
+            Cache::forget("user:{$complain->user_id}:complaints:status_count");
 
             // ✅ نفس قاعدة فك القفل المطبَّقة بـ changeStatus: فقط عند
             // resolved يُفكّ القفل بالقوة. return_to_employee (processing)

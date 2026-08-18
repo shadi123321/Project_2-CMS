@@ -18,6 +18,9 @@
 /public/storage
 /storage/*.key
 /storage/pail
+# ✅ جديد — نسخ قاعدة البيانات الاحتياطية (فيها بيانات حساسة، ملفات
+# كبيرة الحجم — ما إلها داعي وما يصح تنرفع عالغيت إطلاقاً)
+/storage/app/backups
 /vendor
 Homestead.json
 Homestead.yaml

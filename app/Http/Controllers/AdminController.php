@@ -463,9 +463,43 @@ public function MonitoringComplainsDailyPDF(Request $request)
 
     \Log::info('MonitoringComplainsDailyPDF result count', ['count' => $data->count()]);
 
+    // ✅ جديد — نفس إحصائيات لوحة الأدمن (statistics() فوق بالضبط)، مع نسبة
+    // مئوية لكل حالة، لعرضها بأعلى تقرير النائب قبل جدول السجلات
+    $byStatus = Complaint::selectRaw('status, COUNT(*) as total')
+        ->groupBy('status')
+        ->pluck('total', 'status');
+
+    $totalComplaints = (int) $byStatus->sum();
+
+    $statusCounts = [
+        'new'        => (int) ($byStatus['new'] ?? 0),
+        'processing' => (int) ($byStatus['processing'] ?? 0),
+        'resolved'   => (int) ($byStatus['resolved'] ?? 0),
+        'rejected'   => (int) ($byStatus['rejected'] ?? 0),
+        'forwarded'  => (int) ($byStatus['forwarded'] ?? 0),
+    ];
+
+    // النسبة المئوية لكل حالة من إجمالي الشكاوى (صفر إذا ما في شكاوى إطلاقاً،
+    // لتفادي القسمة على صفر)
+    $statusPercentages = [];
+    foreach ($statusCounts as $status => $count) {
+        $statusPercentages[$status] = $totalComplaints > 0
+            ? round(($count / $totalComplaints) * 100, 1)
+            : 0.0;
+    }
+
+    $stats = [
+        'total_complaints' => $totalComplaints,
+        'status_counts'    => $statusCounts,
+        'status_percentages' => $statusPercentages,
+        'employee_count'   => User::role('employee')->count(),
+    ];
+
     $pdf = PDF::loadView('pdf.monitoring_daily', [
-        'data' => $data,
-        'date' => !empty($date) ? Carbon::parse($date)->toDateString() : null,
+        'data'  => $data,
+        'date'  => !empty($date) ? Carbon::parse($date)->toDateString() : null,
+        // ✅ جديد
+        'stats' => $stats,
     ]);
 
     return $pdf->download("monitoring_report_" . (!empty($date) ? Carbon::parse($date)->toDateString() : 'all') . ".pdf");

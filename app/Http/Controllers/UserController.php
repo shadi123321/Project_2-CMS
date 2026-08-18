@@ -191,6 +191,25 @@ class UserController extends Controller
             abort(403, 'You are not authorized to act on complaints outside your sector.');
         }
 
+        // ✅ جديد — منع الموظف من تحويل الشكوى لنفسه. الفحص مباشرة على
+        // قيمة الـ request (قبل استعلام الزميل بالأسفل)، حتى يشتغل بثقة
+        // 100% بغض النظر عن نتيجة ذلك الاستعلام
+        if ((int) $request->colleague_id === (int) $employee->id) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'You cannot transfer the complaint to yourself.',
+            ], 422);
+        }
+
+        // ✅ جديد — لازم الموظف يملك قفل الشكوى فعلياً قبل ما يقدر يحوّلها،
+        // وإلا أي حد بالقسم كان يقدر يحوّل شكوى مو فاتحها أصلاً
+        if ((int) $complaint->locked_by !== (int) $employee->id) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'You must own the complaint lock before transferring it.',
+            ], 423);
+        }
+
         $colleague = User::whereHas('roles', fn($q) => $q->where('name', 'employee'))
             ->where('sector_id', $employee->sector_id)
             ->find($request->colleague_id);
@@ -350,6 +369,8 @@ class UserController extends Controller
                 // ✅ جديد — بروفايل الطالب صاحب الشكوى (لعرضه مباشرة بصفحة
                 // التفاصيل بدل الاعتماد على زر منفصل)
                 'user',
+                // ✅ جديد — مرفقات الشكوى (صور/PDF) لعرضها بصفحة التفاصيل
+                'attachments',
             ])
             ->firstOrFail();
 
@@ -378,7 +399,11 @@ class UserController extends Controller
                     'locked_by_name'  => $locked->lockedByUser?->name,
                     'is_locked_by_me' => $locked->locked_by === $actor->id,
                 ];
-                $complain = $locked->load(['histories' => fn($q) => $q->with('handler')->orderBy('changed_at', 'asc')]);
+                $complain = $locked->load([
+                    'histories' => fn($q) => $q->with('handler')->orderBy('changed_at', 'asc'),
+                    'user',
+                    'attachments',
+                ]);
             } catch (\Exception $e) {
                 // مقفولة لموظف آخر — نعرض التفاصيل كقراءة فقط بدون قفلها، مع تنبيه واضح
                 $complain->refresh();
@@ -420,6 +445,22 @@ class UserController extends Controller
                 'student_email'          => $complain->is_anonymous ? null : $complain->user?->email,
                 'student_academic_year'  => $complain->is_anonymous ? null : $complain->user?->academic_year,
                 'student_specialization' => $complain->is_anonymous ? null : $complain->user?->specialization,
+                // ✅ جديد — مرفقات الشكوى (صور/PDF) اللي بعتها الطالب.
+                // ملاحظة: بعض السجلات (خصوصاً المولّدة عبر الـ Seeder
+                // للتجربة) ممكن يكون file_path فيها رابط كامل جاهز أصلاً
+                // بدل مسار محلي — الفحص تحت يتعامل مع الحالتين بأمان
+                // بدون ما يكسر الرابط.
+                'attachments' => $complain->attachments->map(function ($a) {
+                    $isFullUrl = str_starts_with($a->file_path ?? '', 'http://')
+                        || str_starts_with($a->file_path ?? '', 'https://');
+
+                    return [
+                        'id'        => $a->id,
+                        'file_name' => $a->file_name,
+                        'file_type' => $a->file_type, // 'image' | 'document' | 'video'
+                        'file_url'  => $isFullUrl ? $a->file_path : asset('storage/' . $a->file_path),
+                    ];
+                })->values(),
             ],
         ]);
     }

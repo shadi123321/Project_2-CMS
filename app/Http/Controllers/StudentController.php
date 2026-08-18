@@ -12,6 +12,7 @@ namespace App\Http\Controllers;
    use App\Models\ComplaintAttachment;
    use Illuminate\Support\Facades\DB;
    use Illuminate\Support\Facades\Validator;
+   use Illuminate\Support\Facades\Cache; // ✅ جديد — لازمة لتخزين/تفريغ كاش الشكاوى
 
  
 class StudentController extends Controller
@@ -95,6 +96,23 @@ public function store(StoreRequest $request)
         }
 
         DB::commit();
+
+        /*
+        |--------------------------------------------------------------------------
+        | ✅ جديد — Cache Invalidation
+        |--------------------------------------------------------------------------
+        | شكوى جديدة انضافت لهاد الطالب، فلازم قائمته المخزّنة بالكاش
+        | (myComplaints) تصير قديمة وتتحذف، حتى أول طلب جاي يرجع يجيب
+        | القائمة الحقيقية من قاعدة البيانات (وفيها الشكوى الجديدة)
+        | ويخزّنها من جديد. آخر مفتاحين (latest5, status_count) منفرّغهم
+        | استباقياً حتى لو مش مخزّنين بالكاش هلق — تفريغ مفتاح غير موجود
+        | ما بيعمل أي خطأ، وبيخليهم جاهزين لو انكاشوا لاحقاً.
+        */
+        $userId = auth('api')->id();
+        Cache::forget("user:{$userId}:complaints");
+        Cache::forget("user:{$userId}:complaints:latest5");
+        Cache::forget("user:{$userId}:complaints:status_count");
+
          // Response
          return response()->json([
             'status'  => true,
@@ -160,6 +178,15 @@ public function myComplaintAtt(Request $request)//done
     }
 }
 
+/*
+|--------------------------------------------------------------------------
+| ✅ جديد — myComplaints بالكاش
+|--------------------------------------------------------------------------
+| بما إنه هاد أكتر endpoint بينضرب من التطبيق (الطالب بيفتحه كل ما يدخل
+| على "شكاواي")، تخزينه بالكاش 10 دقايق بيوفّر ضرب قاعدة البيانات (join
+| مع complaintType + map) في كل مرة. المفتاح مخصوص لكل طالب لحاله
+| (user:{id}:complaints) فما في أي احتمال يشوف طالب بيانات طالب تاني.
+*/
 public function myComplaints()//done
 {
  try {
@@ -173,22 +200,25 @@ public function myComplaints()//done
             ], 401);
            }
 
-          $userId = $user->id;
+          $cacheKey = "user:{$user->id}:complaints";
 
-          $complaints = Complaint::with('complaintType')
-               ->where('user_id', $userId)
-             ->get()
-            ->map(function ($complaint) {
-                return [
-                    'id'               => $complaint->id,
-                    'reference_number' => $complaint->reference_number,
-                    'title'=>$complaint->title,
+          $complaints = Cache::remember($cacheKey, now()->addMinutes(10), function () use ($user) {
 
-                    'status'           => $complaint->status,
-                     'complaint_type'   => $complaint->complaintType->name ?? null,
-                     'created_at'=>$complaint->created_at
-                ];
-            });
+              return Complaint::with('complaintType')
+                   ->where('user_id', $user->id)
+                 ->get()
+                ->map(function ($complaint) {
+                    return [
+                        'id'               => $complaint->id,
+                        'reference_number' => $complaint->reference_number,
+                        'title'=>$complaint->title,
+
+                        'status'           => $complaint->status,
+                         'complaint_type'   => $complaint->complaintType->name ?? null,
+                         'created_at'=>$complaint->created_at
+                    ];
+                });
+          });
 
          return response()->json([
             'status'  => true,
@@ -205,28 +235,79 @@ public function myComplaints()//done
      }
 }
 
+/*
+|--------------------------------------------------------------------------
+| ✅ جديد + مُصلَّح — show بالكاش + تحقق الملكية
+|--------------------------------------------------------------------------
+| إصلاحين مهمين على الكود الأصلي:
+| 1) ⚠️ أمان — الكود الأصلي ما كان يتحقق إطلاقاً إنه الشكوى تبعت الطالب
+|    نفسه! أي طالب مسجّل دخول كان يقدر يشوف تفاصيل أي شكوى (حتى لطالب
+|    تاني) بس بتغيير الرقم بالرابط /show/{id}. أضفنا تحقق الملكية قبل
+|    أي إرجاع بيانات — بيرجع 403 لو الشكوى مش تبعو، و404 لو غير موجودة.
+| 2) الكاش — مفتاحه complaint:{id}:detail. بما إنه التحقق من الملكية
+|    صار على الكائن $complaint نفسه (مش قبل ما نجيبه)، القيمة المخزّنة
+|    بالكاش نفسها صحيحة لأي طالب يطلبها لاحقاً — لأنه ببساطة محدا غير
+|    صاحبها بيوصل لمرحلة القراءة أصلاً (بيتوقف عند التحقق قبلها).
+*/
 public function show($id) //done (add title )
 {
-    $complaint = Complaint::with([
-        'user',
-        'complaintType',
-        'histories' => function ($query) {
-            $query->orderBy('changed_at', 'asc');
-        }
-    ])->findOrFail($id);
+    try {
+        $user = auth('api')->user();
 
-    return response()->json([
-    'status' => true,
-    'data' => [
-        'id' => $complaint->id,///////////////////////////////////////////
-        'reference_number' => $complaint->reference_number,
-        'title' => $complaint->title,
-         'complaint_type' => $complaint->complaintType->name,
-        'description' => $complaint->description,
-        'status' => $complaint->status,
-        'histories' => $complaint->histories,
-    ]
-]);
+        if (!$user) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Sorry, the user is not authorized to access.',
+            ], 401);
+        }
+
+        $cacheKey = "complaint:{$id}:detail";
+
+        $complaint = Cache::remember($cacheKey, now()->addMinutes(10), function () use ($id) {
+
+            return Complaint::with([
+                'user',
+                'complaintType',
+                'histories' => function ($query) {
+                    $query->orderBy('changed_at', 'asc');
+                }
+            ])->findOrFail($id);
+        });
+
+        // ⚠️ تحقق الملكية — بعد الجلب (من الكاش أو من DB، ما فرق)،
+        // قبل أي إرجاع بيانات للمستخدم
+        if ($complaint->user_id !== $user->id) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'You are not authorized to view this complaint.',
+            ], 403);
+        }
+
+        return response()->json([
+            'status' => true,
+            'data' => [
+                'id' => $complaint->id,
+                'reference_number' => $complaint->reference_number,
+                'title' => $complaint->title,
+                'complaint_type' => $complaint->complaintType->name ?? null,
+                'description' => $complaint->description,
+                'status' => $complaint->status,
+                'histories' => $complaint->histories,
+            ]
+        ]);
+
+    } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+        return response()->json([
+            'status'  => false,
+            'message' => 'Complaint not found.',
+        ], 404);
+    } catch (\Exception $e) {
+        return response()->json([
+            'status'  => false,
+            'message' => 'An error occurred while fetching the complaint.',
+            'error'   => $e->getMessage()
+        ], 500);
+    }
 }
 public function addAttachment(AddAttachmentRequest $request)
     {

@@ -7,13 +7,17 @@
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\SystemAdminController;
 use App\Http\Controllers\ErrorLogController;
+use App\Http\Controllers\BackupController;
     use Illuminate\Support\Facades\Route;
    use App\Http\Middleware\JwtMiddleware;
-    Route::get('/', function () {
+ Route::get('/', function () {
     return response()->json(['message' => 'Hello world!']);
     });
-  Route::post('/register', [AuthController::class, 'register']);
-  Route::post('/login', [AuthController::class, 'login']);
+  // ✅ جديد — throttle:login هو limiter مخصص (5 محاولات/دقيقة لكل إيميل+IP)
+  // معرَّف بـ app/Providers/AppServiceProvider.php لحماية الحسابات من bruteforce
+  // (بالإضافة للحد العام 10 طلبات/ثانية المطبّق تلقائياً على كل الـ API)
+  Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:login');
+  Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::middleware('jwt2')->group(function () {
     Route::post('/verifyEmail', [AuthController::class, 'verifyEmail']);
     Route::get('/resendCode', [AuthController::class, 'resendCode']);
@@ -32,7 +36,7 @@ Route::middleware('jwt2')->group(function () {
     Route::put('/renewLock', [UserController::class, 'renewLock']);
     Route::put('/releaseLock', [UserController::class, 'releaseLock']);
     Route::put('/transferToColleague', [UserController::class, 'transferToColleague']);
-      
+
           });
 
 
@@ -47,7 +51,7 @@ Route::middleware(['jwt2', 'verified', 'role:student'])->group(function () {
         Route::get('showComplaint', [StudentController::class, 'showComplaint']);
         Route::get('/show/{id}', [StudentController::class, 'show']);
         Route::get('/Latest5Complains', [StudentController::class, 'Latest5Complains']);
- 
+
         Route::get('/all_Notification', [NotificationController::class, 'all_Notification']); // جلب كل الإشعارات والعداد
     Route::get('/select_Notification/{id}', [NotificationController::class, 'select_Notification']); // تحديد إشعار كمقروء
     Route::delete('/delete_notification/{id}', [NotificationController::class, 'delete_notification']); // حذف إشعار محدد
@@ -75,13 +79,13 @@ Route::middleware(['jwt2', 'verified', 'role:admin'])->group(function () {
    Route::delete('/deleteGovernmentEntity/{id}', [AdminController::class, 'deleteGovernmentEntity']);
    Route::post('/addGovernmentEntity', [AdminController::class, 'addGovernmentEntity']);
    Route::get('/reports/complaints/daily/pdf', [AdminController::class, 'MonitoringComplainsDailyPDF']);
-  }); 
+  });
 
 
 
 
   ////
-  
+
 Route::middleware(['jwt', 'verified'])->group(function () {
     Route::get('/notifications', [\App\Http\Controllers\NotificationController::class, 'getNotifications']);
     Route::get('/me', [AuthController::class, 'me']);
@@ -132,5 +136,10 @@ Route::middleware(['jwt', 'verified', 'role:admin'])
         Route::put('/error-logs/{id}/resolve', [ErrorLogController::class, 'markResolved']);
         Route::delete('/error-logs/{id}', [ErrorLogController::class, 'destroy']);
         Route::delete('/error-logs', [ErrorLogController::class, 'clear']);
+
+        // ✅ جديد — النسخ الاحتياطي (Backup)
+        Route::get('/backups', [BackupController::class, 'index']);
+        Route::post('/backups', [BackupController::class, 'store']);
+        Route::get('/backups/{filename}/download', [BackupController::class, 'download']);
+        Route::delete('/backups/{filename}', [BackupController::class, 'destroy']);
     });
- 

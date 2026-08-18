@@ -202,10 +202,10 @@ public function login(LoginRequest $request)
         $user = Auth::user();
         JWTAuth::invalidate(JWTAuth::getToken());
 
-      //  if ($user) {
-       //     $user->email_verified_at = null;
-       //     $user->save();
-       // }
+       if ($user) {
+           $user->email_verified_at = null;
+           $user->save();
+       }
     } catch (JWTException $e) {
         return response()->json(['error' => 'Failed to logout, please try again'], 500);
     }
